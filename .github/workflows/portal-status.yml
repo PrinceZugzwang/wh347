@@ -30,6 +30,16 @@ jobs:
           mkdir -p out
           git fetch --depth=1 origin status 2>/dev/null && git show FETCH_HEAD:status.json > out/status.json || echo '{}' > out/status.json
       - run: node scripts/portal-check.mjs out/status.json
+      # Supabase's free plan pauses a project after a week with no database
+      # activity, which silently breaks the done-for-you form and uploads.
+      # One small read on every run keeps it awake. The key is the public one
+      # the site already ships in .env.production.
+      - name: Keep Supabase awake
+        run: |
+          set -a; . ./.env.production; set +a
+          curl -s -o /dev/null -w "supabase %{http_code}\n" \
+            -H "apikey: $VITE_SUPABASE_ANON_KEY" -H "Authorization: Bearer $VITE_SUPABASE_ANON_KEY" \
+            "$VITE_SUPABASE_URL/rest/v1/leads?select=id&limit=1" || true
       - name: Publish
         run: |
           cd out
