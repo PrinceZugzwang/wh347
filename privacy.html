@@ -6,20 +6,6 @@
     <title>Privacy | EasyWH347</title>
     <link rel="canonical" href="https://easywh347.com/privacy.html" />
     <meta name="description" content="What EasyWH347 does and doesn't do with your payroll data." />
-    <script async src="https://plausible.io/js/pa-LsqnZrZ_AWqSKRzTcPYEM.js"></script>
-    <script>
-      window.plausible =
-        window.plausible ||
-        function () {
-          (plausible.q = plausible.q || []).push(arguments);
-        };
-      plausible.init =
-        plausible.init ||
-        function (i) {
-          plausible.o = i || {};
-        };
-      plausible.init();
-    </script>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <script type="module" src="/src/pages/page.ts"></script>
   </head>
@@ -69,12 +55,13 @@
           Our hosting provider keeps standard server logs: IP address, browser type and the pages requested. These contain no payroll data.
         </li>
         <li>
-          We count visits and button presses with Plausible Analytics, which uses no cookies and collects no personal data. The events we
-          count contain no payroll data, only things like "PDF downloaded" and how many workers it had.
+          We count page views and a few button presses ourselves, without cookies: the page, where the visit came from (such as a search
+          engine or one of our ads) and a random id for the browser tab. The events contain no payroll data, only things like "PDF
+          downloaded" and how many workers it had.
         </li>
         <li>
-          We also keep our own count of a few steps (form started, payment page shown, checkout opened, paid, PDF downloaded) with a random
-          id for the browser tab, so we can see how many people reach each step. It holds no payroll data, names or email addresses.
+          The steps we count are: page viewed, form started, payment page shown, checkout opened, paid and PDF downloaded. They hold no
+          payroll data, names or email addresses.
         </li>
         <li>
           A paid download is remembered in your browser only. Clearing your browser's site data removes it; email us with your receipt and

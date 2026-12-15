@@ -18,8 +18,8 @@ declare global {
 const ADS_ID = "AW-18525221637";
 const PDF_CONVERSION = "AW-18525221637/6Ad1COeq4a8dEIXmwYFF";
 
-/** Steps of the paid-download test, also counted in our own table so the funnel can be read without an analytics plan. */
-const FUNNEL = new Set(["Form started", "Paywall shown", "Checkout opened", "Paid", "PDF downloaded"]);
+/** Page views and the steps of the paid-download test, counted in our own table instead of a paid analytics service. */
+const FUNNEL = new Set(["Page viewed", "Form started", "Paywall shown", "Checkout opened", "Paid", "PDF downloaded"]);
 
 /** A random id for this browser tab's visit, so steps can be strung together without identifying anyone. */
 let visitId = "";
@@ -142,4 +142,9 @@ export function noteDownload(): void {
   } catch {
     // Storage blocked: repeat use just isn't counted.
   }
+}
+
+/** Counts one page view (the path and where the visit came from), nothing else. */
+export function pageView(): void {
+  track("Page viewed", { path: location.pathname });
 }
