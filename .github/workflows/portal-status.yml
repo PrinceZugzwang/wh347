@@ -32,20 +32,22 @@ jobs:
       - run: node scripts/portal-check.mjs out/status.json
       # Supabase's free plan pauses a project after a week with no database
       # activity, which silently breaks the done-for-you form and uploads.
-      # One small read on every run keeps it awake. The key is the public one
-      # the site already ships in .env.production.
-      - name: Keep Supabase awake
+      # Reading the funnel totals on every run keeps it awake and publishes the
+      # counts for the paid-download test. The key is the public one the site
+      # already ships in .env.production; the function returns totals only.
+      - name: Funnel totals (keeps Supabase awake)
         run: |
           set -a; . ./.env.production; set +a
-          curl -s -o /dev/null -w "supabase %{http_code}\n" \
-            -H "apikey: $VITE_SUPABASE_ANON_KEY" -H "Authorization: Bearer $VITE_SUPABASE_ANON_KEY" \
-            "$VITE_SUPABASE_URL/rest/v1/leads?select=id&limit=1" || true
+          curl -s -f -X POST -H "apikey: $VITE_SUPABASE_ANON_KEY" -H "Authorization: Bearer $VITE_SUPABASE_ANON_KEY" \
+            -H "Content-Type: application/json" -d '{}' \
+            "$VITE_SUPABASE_URL/rest/v1/rpc/funnel_summary" -o out/funnel.json || echo '[]' > out/funnel.json
+          echo "funnel rows: $(node -e 'console.log(JSON.parse(require("fs").readFileSync("out/funnel.json","utf8")).length)')"
       - name: Publish
         run: |
           cd out
           git init -q -b status
           git config user.name "portal-status"
           git config user.email "portal-status@users.noreply.github.com"
-          git add status.json
+          git add status.json funnel.json
           git commit -q -m "Portal status"
           git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" status
