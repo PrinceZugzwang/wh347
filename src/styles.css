@@ -1412,3 +1412,75 @@ a.button-primary:hover {
 .dock-nudge button {
   margin-left: 14px;
 }
+
+/* Paid download */
+
+.paywall {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 16px 32px 12px;
+  border-bottom: 1px solid var(--rule-soft);
+  background: #fff;
+}
+
+.paywall-head {
+  margin: 0 0 12px;
+  font-size: 15px;
+  color: var(--ink-2);
+}
+
+.paywall-head b {
+  color: var(--ink);
+}
+
+.paywall-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+button.secondary {
+  font: 600 15px var(--sans);
+  padding: 10px 20px;
+  border: 1.5px solid var(--ink);
+  border-radius: 3px;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+button.secondary:hover {
+  background: var(--blue-wash);
+}
+
+.paywall-fine {
+  margin: 10px 0 0;
+  font-size: 13px;
+  color: var(--ink-3);
+}
+
+.paywall-fine button {
+  margin-left: 8px;
+}
+
+.dock-nudge.paid {
+  background: #eef6f1;
+}
+
+.paid-banner {
+  margin: 0 0 20px;
+  padding: 12px 14px;
+  border-left: 4px solid #2e7d4f;
+  background: #eef6f1;
+  font-size: 15px;
+}
+
+@media (max-width: 560px) {
+  .paywall {
+    padding: 14px 16px 10px;
+  }
+
+  .paywall-options button {
+    flex: 1 1 100%;
+  }
+}

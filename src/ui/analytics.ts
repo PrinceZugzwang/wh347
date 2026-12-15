@@ -18,8 +18,38 @@ declare global {
 const ADS_ID = "AW-18525221637";
 const PDF_CONVERSION = "AW-18525221637/6Ad1COeq4a8dEIXmwYFF";
 
+/** Steps of the paid-download test, also counted in our own table so the funnel can be read without an analytics plan. */
+const FUNNEL = new Set(["Form started", "Paywall shown", "Checkout opened", "Paid", "PDF downloaded"]);
+
+/** A random id for this browser tab's visit, so steps can be strung together without identifying anyone. */
+let visitId = "";
+function visit(): string {
+  if (!visitId) visitId = Math.random().toString(36).slice(2, 12);
+  return visitId;
+}
+
+function logFunnel(event: string, props?: Props): void {
+  const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
+  const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
+  if (!url || !key || !FUNNEL.has(event)) return;
+  const params = new URLSearchParams(location.search);
+  const source =
+    params.get("utm_source") ?? (params.has("gclid") ? "google-ads" : document.referrer ? new URL(document.referrer).hostname : "direct");
+  void fetch(`${url}/rest/v1/funnel_events`, {
+    method: "POST",
+    keepalive: true,
+    headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json", Prefer: "return=minimal" },
+    body: JSON.stringify({ event, props: { ...props, source }, visit: visit() }),
+  }).catch(() => {});
+}
+
 export function track(event: string, props?: Props): void {
   window.plausible?.(event, props ? { props } : undefined);
+  try {
+    logFunnel(event, props);
+  } catch {
+    // Counting never gets in the way of the form.
+  }
 }
 
 /**

@@ -40,6 +40,7 @@ import { load, save } from "./storage";
 import { PRO_LINK, proConfigured, RECORDS_URL } from "../pro/config";
 import { LeadForm } from "./LeadForm";
 import { ProSave } from "./ProSave";
+import { captureReturn, checkoutUrl, isUnlocked, MONTHLY_PRICE, type PlanKind, paywallOn, REPORT_PRICE } from "./paywall";
 
 const EMPTY_HEADER: ProjectHeader = {
   contractorName: "",
@@ -119,6 +120,10 @@ export function App() {
   const [officialFormSource, setOfficialFormSource] = useState<"bundled" | "uploaded" | null>(null);
   const [busy, setBusy] = useState(false);
   const [downloaded, setDownloaded] = useState(false);
+  // Paid download: the gate opens only when someone asks for the finished file.
+  const [paywall, setPaywall] = useState<"pdf" | "csv" | null>(null);
+  const [justPaid, setJustPaid] = useState<PlanKind | null>(null);
+  useEffect(() => setJustPaid(captureReturn()), []);
   const [dragging, setDragging] = useState(false);
   const [isSample, setIsSample] = useState(false);
   const [typing, setTyping] = useState(false);
@@ -396,8 +401,22 @@ export function App() {
     : null;
   const baseName = `certified-payroll-${header.payrollNumber || "x"}-we-${header.weekEnding || "date"}`;
 
+  /** True when the file may be downloaded; otherwise opens the payment panel. The sample is always free. */
+  function mayDownload(format: "pdf" | "csv"): boolean {
+    if (isSample || isUnlocked()) return true;
+    setPaywall(format);
+    track("Paywall shown", { format, workers: totals?.workers ?? 0 });
+    return false;
+  }
+
+  function openCheckout(kind: PlanKind) {
+    track("Checkout opened", { plan: kind, format: paywall ?? "pdf" });
+    window.location.href = checkoutUrl(kind);
+  }
+
   async function onDownloadPdf() {
-    if (!result) return;
+    if (!result || !mayDownload("pdf")) return;
+    setPaywall(null);
     setBusy(true);
     try {
       // pdf-lib is most of the bundle, so it loads only when someone downloads.
@@ -454,10 +473,18 @@ export function App() {
 
       {!source ? (
         <main class="start" id="top">
+          {justPaid && (
+            <p class="paid-banner" role="status">
+              <b>Payment received.</b> Open your payroll and press Download PDF.{" "}
+              <button type="button" class="link" onClick={startTyping}>
+                Continue your payroll
+              </button>
+            </p>
+          )}
           <h1>Your WH&#8209;347, ready to sign in minutes.</h1>
           <p class="lede">
-            Type each worker's hours. Overtime, fringe and net pay are filled in and checked against your wage rates before you sign. Free,
-            no account.
+            Type each worker's hours. Overtime, fringe and net pay are filled in and checked against your wage rates before you sign.{" "}
+            {paywallOn ? `Free to fill in and check; ${REPORT_PRICE} to download the finished report.` : "Free, no account."}
           </p>
 
           <div class="start-actions">
@@ -742,6 +769,42 @@ export function App() {
               </button>
             </p>
           )}
+          {justPaid && (
+            <p class="dock-nudge paid" role="status">
+              <b>Payment received.</b>{" "}
+              {justPaid === "monthly"
+                ? "Every report downloads from this browser for the next month."
+                : "This week's report is unlocked in this browser for 7 days."}{" "}
+              {ready ? "Press Download PDF." : "Finish the form, then press Download PDF."}
+              <button type="button" class="link quiet" onClick={() => setJustPaid(null)}>
+                Dismiss
+              </button>
+            </p>
+          )}
+          {paywall && (
+            <div class="paywall" role="dialog" aria-label="Download your report">
+              <p class="paywall-head">
+                <b>Your WH&#8209;347 is ready to download.</b> Filling it in and checking it is free; the finished{" "}
+                {paywall === "csv" ? "file" : "PDF"} is paid.
+              </p>
+              <div class="paywall-options">
+                <button type="button" class="primary" onClick={() => openCheckout("report")}>
+                  {REPORT_PRICE} for this report
+                </button>
+                <button type="button" class="secondary" onClick={() => openCheckout("monthly")}>
+                  {MONTHLY_PRICE} a month, every week
+                </button>
+              </div>
+              <p class="paywall-fine">
+                Card payment on Stripe. You come straight back here with your entries still filled in
+                {source === "file" ? "; pick the payroll file again if you imported one" : ""}. The monthly plan cancels any time from your
+                receipt.{" "}
+                <button type="button" class="link quiet" onClick={() => setPaywall(null)}>
+                  Not now
+                </button>
+              </p>
+            </div>
+          )}
           <div class="dock-inner">
             <p class={`dock-status${ready ? " ready" : ""}`}>{status}</p>
             {proConfigured && !isSample && (
@@ -758,7 +821,8 @@ export function App() {
               class="link"
               disabled={!ready}
               onClick={() => {
-                if (!result) return;
+                if (!result || !mayDownload("csv")) return;
+                setPaywall(null);
                 download(renderPayrollCsv(result.payroll), `${baseName}.csv`, "text/csv");
                 track("CSV downloaded", { sample: isSample, source: source ?? "file" });
               }}
@@ -828,21 +892,44 @@ export function App() {
       <section id="pricing" class="band">
         <div class="band-inner">
           <h2>Pricing</h2>
-          <p class="band-lede">The report itself is free. Pay only if you want the weekly filing taken off your hands.</p>
+          <p class="band-lede">
+            {paywallOn
+              ? `Fill in and check your payroll free. Pay when you download the finished report.`
+              : "The report itself is free. Pay only if you want the weekly filing taken off your hands."}
+          </p>
           <div class="plans">
-            <div class="plan">
-              <h3>Free</h3>
-              <p class="price">$0</p>
-              <ul>
-                <li>Fill in the form or import a payroll file, as often as you like</li>
-                <li>PDF with DOL's signing page, plus CSV</li>
-                <li>Overtime, wage rate and SSN checks</li>
-                <li>Your crew remembered in this browser for next week</li>
-              </ul>
-              <button type="button" class="plan-action link" onClick={startTyping}>
-                Fill in the form
-              </button>
-            </div>
+            {paywallOn ? (
+              <div class="plan">
+                <h3>Per report</h3>
+                <p class="price">
+                  {REPORT_PRICE} <span>per weekly report</span>
+                </p>
+                <p class="plan-pitch">Or {MONTHLY_PRICE} a month for every week, any number of projects.</p>
+                <ul>
+                  <li>Fill in the form or import a payroll file free, as often as you like</li>
+                  <li>Overtime, wage rate and SSN checks, free</li>
+                  <li>Pay to download the finished PDF with DOL's signing page, plus CSV</li>
+                  <li>Your crew remembered in this browser for next week</li>
+                </ul>
+                <button type="button" class="plan-action link" onClick={startTyping}>
+                  Fill in the form
+                </button>
+              </div>
+            ) : (
+              <div class="plan">
+                <h3>Free</h3>
+                <p class="price">$0</p>
+                <ul>
+                  <li>Fill in the form or import a payroll file, as often as you like</li>
+                  <li>PDF with DOL's signing page, plus CSV</li>
+                  <li>Overtime, wage rate and SSN checks</li>
+                  <li>Your crew remembered in this browser for next week</li>
+                </ul>
+                <button type="button" class="plan-action link" onClick={startTyping}>
+                  Fill in the form
+                </button>
+              </div>
+            )}
             <div class="plan">
               <h3>Pro</h3>
               <p class="price">
@@ -860,6 +947,7 @@ export function App() {
                   them
                 </li>
                 <li>Email support from a person</li>
+                {paywallOn && <li>Every report downloads, with no per-report charge</li>}
               </ul>
               {proConfigured ? (
                 <>
@@ -934,9 +1022,12 @@ export function App() {
         <dl>
           <dt>How is this different from DOL's fillable WH-347?</dt>
           <dd>
-            Both are free, follow the same form and work out the pay for you. Here, pay can also be checked against your wage determination,
-            your crew is still filled in next week, and if you run payroll in Gusto, ADP, QuickBooks or a spreadsheet, you can import the
-            export instead of typing. <a href={`${import.meta.env.BASE_URL}dol-fillable-wh347-vs-easywh347.html`}>See them side by side</a>.
+            {paywallOn
+              ? `DOL's form is free; here, filling in and checking is free and the finished report is ${REPORT_PRICE}. Both follow the same form and work out the pay for you.`
+              : "Both are free, follow the same form and work out the pay for you."}{" "}
+            Here, pay can also be checked against your wage determination, your crew is still filled in next week, and if you run payroll in
+            Gusto, ADP, QuickBooks or a spreadsheet, you can import the export instead of typing.{" "}
+            <a href={`${import.meta.env.BASE_URL}dol-fillable-wh347-vs-easywh347.html`}>See them side by side</a>.
           </dd>
           <dt>Which payroll systems work?</dt>
           <dd>
@@ -947,8 +1038,8 @@ export function App() {
           <dd>
             Three years after all the work on the prime contract is finished, together with the time records, pay records and workers'
             contact details behind them. The contracting agency or the Department of Labor can ask for them at any point in that period,
-            with or without an investigation. The free version keeps only the current week in your browser, so keep each PDF and CSV you
-            download; Pro will keep every week for you.
+            with or without an investigation. Without Pro only the current week stays in your browser, so keep each PDF and CSV you
+            download; Pro keeps every week for you.
           </dd>
           <dt>Is the older WH-347 still accepted?</dt>
           <dd>
@@ -958,8 +1049,8 @@ export function App() {
           </dd>
           <dt>Do you file it for me?</dt>
           <dd>
-            Not on the free plan: you download the PDF, sign it and send it as usual. The Done for you plan covers the weekly filing,
-            including LCPtracker and agency portals.
+            Not on the per-report or Pro plans: you download the PDF, sign it and send it as usual. The Done for you plan covers the weekly
+            filing, including LCPtracker and agency portals.
           </dd>
           <dt>Who sees my workers' information?</dt>
           <dd>
