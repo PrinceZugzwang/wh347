@@ -1078,6 +1078,9 @@ export function App() {
           <a href={`${import.meta.env.BASE_URL}rates/`}>Prevailing wage rates by county</a>
           <a href={`${import.meta.env.BASE_URL}wage-determination.html`}>Finding your wage determination</a>
           <a href={`${import.meta.env.BASE_URL}lcptracker-payroll.html`}>Entering payroll in LCPtracker</a>
+          <a href={`${import.meta.env.BASE_URL}ny-certified-payroll.html`}>New York certified payroll portal</a>
+          <a href={`${import.meta.env.BASE_URL}nj-wage-hub-certified-payroll.html`}>NJ Wage Hub</a>
+          <a href={`${import.meta.env.BASE_URL}illinois-certified-payroll.html`}>Illinois certified payroll</a>
           <a href="mailto:support@easywh347.com">support@easywh347.com</a>
         </div>
         <p>
