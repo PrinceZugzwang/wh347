@@ -19,7 +19,22 @@ const ADS_ID = "AW-18525221637";
 const PDF_CONVERSION = "AW-18525221637/6Ad1COeq4a8dEIXmwYFF";
 
 /** Page views and the steps of the paid-download test, counted in our own table instead of a paid analytics service. */
-const FUNNEL = new Set(["Page viewed", "Form started", "Paywall shown", "Checkout opened", "Paid", "PDF downloaded"]);
+const FUNNEL = new Set([
+  "Page viewed",
+  "Form started",
+  "Form progress",
+  "File loaded",
+  "File rejected",
+  "Excel imported",
+  "Rates loaded",
+  "Sample PDF opened",
+  "Blank form downloaded",
+  "Paywall shown",
+  "Checkout opened",
+  "Paid",
+  "PDF downloaded",
+  "CSV downloaded",
+]);
 
 /** A random id for this browser tab's visit, so steps can be strung together without identifying anyone. */
 let visitId = "";
@@ -35,11 +50,13 @@ function logFunnel(event: string, props?: Props): void {
   const params = new URLSearchParams(location.search);
   const source =
     params.get("utm_source") ?? (params.has("gclid") ? "google-ads" : document.referrer ? new URL(document.referrer).hostname : "direct");
+  // Each form step gets its own name so the daily totals show where people stop.
+  const name = event === "Form progress" && typeof props?.step === "string" ? `Step: ${props.step}`.slice(0, 40) : event;
   void fetch(`${url}/rest/v1/funnel_events`, {
     method: "POST",
     keepalive: true,
     headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json", Prefer: "return=minimal" },
-    body: JSON.stringify({ event, props: { ...props, source }, visit: visit() }),
+    body: JSON.stringify({ event: name, props: { ...props, source }, visit: visit() }),
   }).catch(() => {});
 }
 
