@@ -46,7 +46,7 @@ function visit(): string {
 function logFunnel(event: string, props?: Props): void {
   const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
   const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
-  if (!url || !key || !FUNNEL.has(event)) return;
+  if (!url || !key || !(FUNNEL.has(event) || /^(Visit|Landed|Device|Form start): /.test(event))) return;
   const params = new URLSearchParams(location.search);
   const source =
     params.get("utm_source") ?? (params.has("gclid") ? "google-ads" : document.referrer ? new URL(document.referrer).hostname : "direct");
@@ -164,4 +164,40 @@ export function noteDownload(): void {
 /** Counts one page view (the path and where the visit came from), nothing else. */
 export function pageView(): void {
   track("Page viewed", { path: location.pathname });
+  visitOnce();
+}
+
+/**
+ * Once per browser tab: where the visit came from, what kind of page it
+ * landed on, and phone or computer, each as its own event name so the daily
+ * totals can separate people searching for certified payroll from the rest.
+ */
+function visitOnce(): void {
+  try {
+    if (sessionStorage.getItem("wh347:visit-logged")) return;
+    sessionStorage.setItem("wh347:visit-logged", "1");
+  } catch {
+    // Storage blocked: count it anyway; repeats are rare.
+  }
+  const params = new URLSearchParams(location.search);
+  let host: string;
+  try {
+    host = document.referrer ? new URL(document.referrer).hostname : "";
+  } catch {
+    host = "";
+  }
+  const channel =
+    params.has("gclid") || params.has("gbraid") || params.has("wbraid") || params.get("utm_source") === "google-ads"
+      ? "google ads"
+      : /(^|\.)(google|bing|duckduckgo|yahoo|ecosia|brave)\./.test(host)
+        ? "search"
+        : host && !host.endsWith("easywh347.com")
+          ? "other site"
+          : "direct";
+  const path = location.pathname;
+  const page = path.startsWith("/rates") ? "rate page" : path === "/" || path === "/index.html" ? "home" : "guide page";
+  const phone = window.matchMedia?.("(pointer: coarse)").matches || window.innerWidth < 700;
+  track(`Visit: ${channel}`);
+  track(`Landed: ${page}`);
+  track(`Device: ${phone ? "phone" : "computer"}`);
 }

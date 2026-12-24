@@ -144,7 +144,7 @@ export function App() {
     if (!signingIn && !params.has("continue")) return;
     const reopen = () => {
       window.history.replaceState(null, "", window.location.pathname);
-      if (params.has("continue")) startTyping();
+      if (params.has("continue")) startTyping("returning");
     };
     if (signingIn && proConfigured) {
       import("../pro/api")
@@ -169,7 +169,7 @@ export function App() {
       .catch(() => track("Rates load failed", { wd }))
       .finally(() => {
         window.history.replaceState(null, "", window.location.pathname);
-        startTyping();
+        startTyping("rates link");
       });
   }, []);
 
@@ -241,7 +241,7 @@ export function App() {
     window.scrollTo({ top: 0 });
   }
 
-  function startTyping() {
+  function startTyping(how: "button" | "rates link" | "returning" = "button") {
     const returning = hasTyping(crew);
     setSheet(null);
     setFileError("");
@@ -249,6 +249,7 @@ export function App() {
     setTyping(true);
     if (!header.weekEnding) setHeader((h) => ({ ...h, weekEnding: lastSaturday() }));
     track("Form started", { returning });
+    track(`Form start: ${how}`);
     window.scrollTo({ top: 0 });
   }
 
@@ -361,9 +362,10 @@ export function App() {
   // so drop-off shows up as the gap between steps.
   const reached = useRef(new Set<string>());
   useEffect(() => {
-    if (source !== "typed" || !result) return;
-    const rows = result.payroll.rows.length;
+    if (source !== "typed") return;
+    const rows = result?.payroll.rows.length ?? 0;
     const steps: [string, boolean][] = [
+      ["typed details", [header.contractorName, header.contractorAddress, header.projectName, header.projectLocation, header.projectNumber].some((v) => v.trim() !== "")],
       ["started typing", hasTyping(crew)],
       ["header filled", validateHeader(header).every((i) => i.level !== "error")],
       ["first worker", rows > 0],
@@ -476,7 +478,7 @@ export function App() {
           {justPaid && (
             <p class="paid-banner" role="status">
               <b>Payment received.</b> Open your payroll and press Download PDF.{" "}
-              <button type="button" class="link" onClick={startTyping}>
+              <button type="button" class="link" onClick={() => startTyping()}>
                 Continue your payroll
               </button>
             </p>
@@ -488,7 +490,7 @@ export function App() {
           </p>
 
           <div class="start-actions">
-            <button type="button" class="primary big" onClick={startTyping}>
+            <button type="button" class="primary big" onClick={() => startTyping()}>
               {hasTyping(crew) ? "Continue your payroll" : "Start my WH\u2011347"}
             </button>
             <p class="import-line">
@@ -658,7 +660,7 @@ export function App() {
               <input type="file" accept=".csv,.xlsx,.txt" onChange={(e) => onFile(e.currentTarget.files?.[0])} />
               Use a different file
             </label>
-            <button type="button" class="link" onClick={startTyping}>
+            <button type="button" class="link" onClick={() => startTyping()}>
               Fill in the form by hand instead
             </button>
           </div>
@@ -911,7 +913,7 @@ export function App() {
                   <li>Pay to download the finished PDF with DOL's signing page, plus CSV</li>
                   <li>Your crew remembered in this browser for next week</li>
                 </ul>
-                <button type="button" class="plan-action link" onClick={startTyping}>
+                <button type="button" class="plan-action link" onClick={() => startTyping()}>
                   Fill in the form
                 </button>
               </div>
@@ -925,7 +927,7 @@ export function App() {
                   <li>Overtime, wage rate and SSN checks</li>
                   <li>Your crew remembered in this browser for next week</li>
                 </ul>
-                <button type="button" class="plan-action link" onClick={startTyping}>
+                <button type="button" class="plan-action link" onClick={() => startTyping()}>
                   Fill in the form
                 </button>
               </div>
